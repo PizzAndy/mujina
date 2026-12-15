@@ -179,6 +179,11 @@ U-Boot splash.
 
 ## Building the USB release
 
+To show the [smiling pizza](../rtos_core/tools/assets/pizza.png) on the LCD
+at power-on, set `NANO3S_SPLASH=pizza` in the environment before running
+`build_v5_release.py`. Leave it unset for the original splash. This choice
+does not change the LCD screens shown after boot.
+
 Install Pillow in the Python environment that runs `build_v5_release.py`.
 The release packer converts the [splash PNG](../rtos_core/tools/assets/nano3s-boot-splash.png)
 to the LCD's RGB565 format and verifies the base U-Boot payload before patching

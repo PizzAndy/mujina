@@ -2,6 +2,7 @@
 
 import gzip
 import hashlib
+import os
 from pathlib import Path
 import struct
 import subprocess
@@ -11,6 +12,8 @@ import zlib
 
 
 SPLASH = Path(__file__).with_name("assets") / "nano3s-boot-splash.png"
+if os.environ.get("NANO3S_SPLASH") == "pizza":
+    SPLASH = SPLASH.with_name("pizza.png")
 SCREEN_SIZE = (240, 240)
 # The bitmap offset is specific to the stock U-Boot in the v5 release base.
 SPLASH_OFFSET = 447056
