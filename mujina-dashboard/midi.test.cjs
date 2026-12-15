@@ -59,6 +59,8 @@ test('local file controls submit only notes and retain built-in play and stop', 
   get('midiSpeed').value = '1';
   get('midiOctave').value = '0';
   get('midiMode').value = 'highest';
+  get('paDigits').setAttribute = () => {};
+  get('midiPreview').classList = {remove() {}};
   const requests = [];
   const fetch = async (url, options) => {
     requests.push([url, options.body && JSON.parse(options.body)]);
@@ -106,3 +108,30 @@ for (const [file, format, durations] of [
     assert.ok(differs, 'priority should affect at least one polyphonic track');
   });
 }
+
+test('PizzAndy uses accepted shares, raw record difficulty and live status', () => {
+  const elements = {};
+  const get = id => elements[id] ??= {
+    classList: {toggle() {}, remove() {}, add() {}, contains() { return false; }},
+    replaceChildren(...digits) { this.textContent = digits.join(''); }
+  };
+  const update = new Function('$', 'mk', 'isTheme', 'setTimeout',
+    html.slice(html.indexOf('let paPreviousBest'), html.indexOf('async function tick()')) +
+    'return updatePizzaConsole;')(get, (_, cls, digit) => digit, () => true, () => {});
+  const data = {shares:99, pools:[{accepted:7, connected:true},{accepted:5}],
+    fleet:{hashrate_ghs:5000}, boards:[{best_share_diff:4000001}], best_diff:'4M'};
+  update(data);
+  assert.equal(get('paCount').textContent, '0000012');
+  assert.equal(get('paMining').textContent, 'Mining');
+  assert.equal(get('paPool').textContent, 'Pool online');
+  assert.equal(get('paBest').textContent, 'BEST SHARE 4M');
+  update({...data, boards:[]});
+  update(data);
+  assert.equal(get('paBest').textContent, 'BEST SHARE 4M');
+  update({...data, paused:true, boards:[{best_share_diff:4000002}]});
+  assert.match(get('paBest').textContent, /NEW BEST/);
+  assert.equal(get('paMining').textContent, 'Paused');
+  update(null);
+  assert.equal(get('paMining').textContent, 'Offline');
+  assert.equal(get('paCount').textContent, '-------');
+});

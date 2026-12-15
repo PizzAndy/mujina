@@ -1730,6 +1730,62 @@
       .theme-pizzandy .pa-burst { width:66px; height:64px; font-size:8px }
       .pa-burst strong { font-size:18px }
     }
+    .pa-console, .pa-footer, .pa-deck, .pa-transport { display:none }
+    .theme-pizzandy .pa-console {
+      display:flex; gap:10px 18px; align-items:center; flex-wrap:wrap; justify-content:center;
+      padding:7px; background:#302925; border:2px ridge #bba897; margin-bottom:14px;
+      font:bold 11px var(--pa-font); text-transform:uppercase;
+    }
+    .theme-pizzandy .pa-special { margin-bottom:0 }
+    .pa-console span { display:flex; align-items:center; gap:6px }
+    .pa-console .lamp::before {
+      content:''; width:10px; height:10px; border:2px inset #665951; border-radius:50%;
+      background:radial-gradient(circle at 35% 30%,#fff6,#ffffff00 40%),#161211;
+    }
+    .pa-console .lamp.lit::before { background:radial-gradient(circle at 35% 30%,white,#85ff81 30%,#138530 85%); box-shadow:0 0 6px #7aff79 }
+    .pa-console output { display:flex; border:2px inset #97887c; background:#100f0e }
+    .pa-console output b {
+      color:#fff4dc; padding:1px 3px; font:bold 18px/1.1 'Courier New',monospace;
+      background:linear-gradient(#141414,#444 47%,#060606 49% 52%,#343434 54%,#191919); border-right:1px solid #000;
+    }
+    .pa-console .pa-record { overflow:hidden; flex:1 1 200px; max-width:340px; padding:5px; color:#ffae94; background:#140f0c; border:2px inset #998778 }
+    #paBest { display:block; text-align:center; white-space:nowrap; font:bold 12px 'Courier New',monospace }
+    .pa-slice { width:27px; height:27px; opacity:.45 }
+    .pa-console.active .pa-slice { opacity:1 }
+    @media(prefers-reduced-motion:no-preference) {
+      .pa-console.active .pa-slice { animation:pa-hop 1.2s steps(5) infinite }
+      #paBest.record { animation:pa-scroll 6s linear }
+    }
+    @keyframes pa-hop { 50% { transform:translateY(-3px) rotate(12deg) } }
+    @keyframes pa-scroll { from { transform:translateX(100%) } to { transform:translateX(-100%) } }
+    .theme-pizzandy .pa-footer { display:block; text-align:center; color:var(--dim); font-size:11px; margin-top:20px }
+    .pa-footer hr { border:0; height:6px; background:repeating-conic-gradient(#fff1dc 0 25%,#ae2619 0 50%) 0 0/6px 6px; margin:0 0 12px }
+    .pa-footer b {
+      display:inline-grid; place-content:center; width:88px; height:31px; box-sizing:border-box;
+      border:2px outset #e9c9ad; margin:0 3px 7px; color:white; background:linear-gradient(#cf3928,#761811);
+      font:bold 11px/1 Tahoma,sans-serif; text-shadow:1px 1px #170d08;
+    }
+    .pa-footer b + b { background:linear-gradient(#473e35,#120f0b); color:#aaff80 }
+    .pa-footer small { font-size:9px; letter-spacing:.12em }
+    body.theme-pizzandy #midiPlayer { background:linear-gradient(120deg,#564e47,#292523) !important; border:3px outset #b29681 !important }
+    .theme-pizzandy .pa-deck {
+      display:flex; align-items:center; gap:12px; background:#091107; border:3px inset #a59988;
+      padding:10px; margin-bottom:12px; color:#aeff75; font:bold 12px/1.6 'Courier New',monospace;
+    }
+    .pa-deck svg { width:116px; flex:none; fill:currentColor }
+    .pa-deck div { min-width:0 }
+    #paSong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+    #paPlayback { color:#efe6c3; font-size:11px }
+    .theme-pizzandy .pa-transport { display:inline-block }
+    .theme-pizzandy #midiPlayer .btn { margin:2px 0 }
+    .theme-pizzandy #midiPreview::before { content:'▶ ' }
+    .theme-pizzandy #midiPreview.playing::before { content:'■ ' }
+    .theme-pizzandy #midiPlayer .btn:disabled { opacity:.55 }
+    @media(max-width:600px) {
+      .pa-console .pa-record { flex-basis:100%; max-width:none }
+      .pa-deck svg { width:85px }
+      .theme-pizzandy .pa-console { gap:6px 12px }
+    }
   </style>
 <script src="/auth.js"></script>
 </head>
@@ -1768,6 +1824,19 @@
   <div class="pa-special">
     <i>★</i> HOT &amp; FRESH <i>★</i> HASHES MADE TO ORDER <i>★</i>
     <span class="pa-extra">NO EXTRA CHARGE FOR TOPPINGS</span><i class="pa-extra">★</i>
+  </div>
+  <div class="pa-console" id="paConsole">
+    <span>Accepted <output id="paCount" aria-label="Accepted shares">—</output></span>
+    <div class="pa-record"><strong id="paBest" role="status">WAITING FOR DATA</strong></div>
+    <span id="paPool" class="lamp">Pool —</span>
+    <span>
+      <svg class="pa-slice" aria-hidden="true" viewBox="0 0 32 32">
+        <path fill="#ffe4ae" stroke="#3b1f12" d="M2 9Q16 -2 30 9L16 31Z"/>
+        <path fill="none" stroke="#db8852" stroke-linecap="round" stroke-width="5" d="M3 8Q16 -1 29 8"/>
+        <g fill="#bd281b"><circle cx="11" cy="11" r="3"/><circle cx="21" cy="12" r="3"/><circle cx="16" cy="20" r="3"/></g>
+      </svg>
+      <span id="paMining" class="lamp">Miner —</span>
+    </span>
   </div>
   <div class="sysnotice" id="sysNotice" style="display:none"></div>
 
@@ -2060,6 +2129,10 @@
 
       <div class="sec" style="margin-top:16px">MIDI Player<span class="sec-sub">processed in this browser</span></div>
       <div class="card" id="midiPlayer" style="max-width:560px">
+        <div class="pa-deck">
+          <svg id="paDigits" viewBox="0 0 107 34" role="img" aria-label="Duration"></svg>
+          <div><span id="paSong">PizzAndy MIDI</span><span id="paPlayback">SELECT A FILE</span></div>
+        </div>
         <label>MIDI file <input id="midiFile" type="file" accept=".mid,.midi,audio/midi" style="max-width:100%"></label>
         <div style="display:flex;flex-wrap:wrap;gap:12px;margin:14px 0">
           <label style="max-width:100%">Track <select id="midiTrack" style="max-width:100%"></select></label>
@@ -2068,6 +2141,8 @@
           <label>Octave <select id="midiOctave"><option>-2</option><option>-1</option><option selected>0</option><option>+1</option><option>+2</option></select></label>
         </div>
         <button type="button" class="btn" id="midiPreview" disabled>Preview</button>
+        <button type="button" class="btn pa-transport" id="paPause" disabled>Ⅱ Pause</button>
+        <button type="button" class="btn pa-transport" id="paStop">■ Stop all</button>
         <button type="button" class="btn pri" id="midiPlay" disabled>Play on Nano 3S</button>
         <div class="msg" id="midiMsg" role="status"></div>
       </div>
@@ -2364,6 +2439,11 @@
     </div>
   </div>
 
+  <div class="pa-footer">
+    <hr>
+    <b><small>POWERED BY</small>MUJINA</b><b>♫ MIDI ♫<small>ENABLED</small></b>
+    <div>Best viewed in 800×600 &nbsp; ★ &nbsp; Last updated <time id="paUpdated">—</time></div>
+  </div>
   <div class="status" id="status">
     <span id="statusleft"><span class="dot off"></span>connecting…</span>
     <span id="statusuptime">—</span>
@@ -3559,12 +3639,59 @@ async function pollDetail() {
   }
 }
 
+let paPreviousBest = null;
+function updatePizzaConsole(d) {
+  if (!isTheme('pizzandy')) return;
+  const pools = d?.pools || [];
+  const connected = pools.some(p => p.connected);
+  const mining = !!d && !d.paused && d.fleet.hashrate_ghs > 0;
+  $('paConsole').classList.toggle('active', mining);
+  $('paMining').classList.toggle('lit', mining);
+  $('paMining').textContent = !d ? 'Offline' : d.paused ? 'Paused' : mining ? 'Mining' : 'Idle';
+  $('paPool').classList.toggle('lit', connected);
+  $('paPool').textContent = !pools.length ? 'Pool —' : connected ? 'Pool online' : 'Pool offline';
+  const accepted = pools.length && pools.every(p => Number.isSafeInteger(p.accepted))
+    ? String(pools.reduce((sum, p) => sum + p.accepted, 0)).padStart(7, '0') : '-------';
+  const counter = $('paCount');
+  if (counter.textContent !== accepted) {
+    counter.replaceChildren(...Array.from(accepted, digit => mk('b', '', digit)));
+  }
+  if (!d) return;
+  const now = new Date();
+  $('paUpdated').dateTime = now.toISOString();
+  $('paUpdated').textContent = now.toLocaleString();
+  const best = d.boards.reduce((max, b) => Math.max(max, b.best_share_diff || 0), 0);
+  const ticker = $('paBest');
+  if (!best) {
+    ticker.classList.remove('record');
+    ticker.textContent = 'BEST SHARE —';
+    return;
+  }
+  const label = 'BEST SHARE ' + (d.best_diff || '—');
+  if (paPreviousBest !== null && best > paPreviousBest) {
+    ticker.textContent = '★ NEW ' + label + ' ★';
+    ticker.classList.remove('record');
+    void ticker.offsetWidth;
+    ticker.classList.add('record');
+    setTimeout(() => {
+      if (paPreviousBest === best) {
+        ticker.classList.remove('record');
+        ticker.textContent = label;
+      }
+    }, 6100);
+  } else if (best !== paPreviousBest || (!ticker.classList.contains('record') && ticker.textContent !== label)) {
+    ticker.textContent = label;
+  }
+  paPreviousBest = best;
+}
+
 async function tick() {
   if (TICKS++ % 5 === 0) await loadSystem();
   try {
     const d = await (await fetch('/data')).json();
-    if (!d.ok) { $('statusleft').innerHTML = '<span class="dot off"></span>'; $('statusleft').appendChild(document.createTextNode(String(d.reason || 'no data'))); return; }
+    if (!d.ok) { updatePizzaConsole(null); $('statusleft').innerHTML = '<span class="dot off"></span>'; $('statusleft').appendChild(document.createTextNode(String(d.reason || 'no data'))); return; }
     LAST = d;
+    updatePizzaConsole(d);
     const fleetLabel = 'FLEET MONITOR — ' + d.fleet.boards_online + ' BOARD' + (d.fleet.boards_online === 1 ? '' : 'S');
     $('tagline').textContent = d.miner_name ? (d.miner_name + ' — ' + fleetLabel) : fleetLabel;
     $('statusuptime').textContent = d.uptime ? ('uptime ' + d.uptime) : '—';
@@ -3572,7 +3699,7 @@ async function tick() {
     const live = d.fleet.hashrate_ghs > 0 && !d.paused;
     const st = d.paused ? 'paused' : (d.fleet.hashrate_ghs > 0 ? 'mining' : 'idle');
     $('statusleft').innerHTML = '<span class="dot ' + (live ? 'on' : 'off') + '"></span>' + st + ' // sync ' + new Date().toLocaleTimeString();
-  } catch (e) { $('statusleft').innerHTML = '<span class="dot off"></span>dashboard/API unavailable'; }
+  } catch (e) { updatePizzaConsole(null); $('statusleft').innerHTML = '<span class="dot off"></span>dashboard/API unavailable'; }
   pollDetail();
 }
 
@@ -5110,13 +5237,51 @@ function midiNotes({header, tracks}, index, mode, speed, octave) {
 // MIDI controls
 let midiData, midiAudio, midiSequence;
 const previewButton = $('midiPreview');
+// Seven-segment display. The browser audio clock supplies elapsed preview time.
+let midiDuration = 0, midiTimer;
+function showMidiClock(seconds, label) {
+  const clock = $('paDigits');
+  const time = String(Math.floor(seconds / 60)).padStart(2, '0') + ':' +
+    String(Math.floor(seconds % 60)).padStart(2, '0');
+  const segments = ['M3 1h14v3H3z','M17 4h3v12h-3z','M17 18h3v12h-3z',
+    'M3 30h14v3H3z','M0 18h3v12H0z','M0 4h3v12H0z','M3 15h14v3H3z'];
+  const masks = [63,6,91,79,102,109,125,7,127,111];
+  let x = 0, paths = '';
+  for (const digit of time) {
+    const path = digit === ':' ? 'M1 10h4v4H1zM1 21h4v4H1z' :
+      segments.filter((_, i) => masks[digit] & (1 << i)).join('');
+    paths += '<path transform="translate(' + x + ' 0)" d="' + path + '"/>';
+    x += digit === ':' ? 10 : 24;
+  }
+  clock.setAttribute('viewBox', '0 0 ' + x + ' 34');
+  clock.setAttribute('aria-label', label + ' ' + time);
+  clock.innerHTML = paths;
+  $('paPlayback').textContent = label;
+}
+
+function pausePreview() {
+  if (!midiAudio) return;
+  if (midiAudio.state === 'running') midiAudio.suspend();
+  else midiAudio.resume();
+}
+$('paPause').onclick = pausePreview;
+$('paStop').onclick = stopSound;
+showMidiClock(0, 'SELECT A FILE');
+
 function stopMidiPreview() {
+  clearInterval(midiTimer);
+  $('paPause').disabled = true;
+  $('paPause').textContent = 'Ⅱ Pause';
+  previewButton.classList.remove('playing');
+  showMidiClock(midiDuration, midiDuration ? 'DURATION' : 'SELECT A FILE');
   if (midiAudio) midiAudio.close();
   midiAudio = null;
   previewButton.textContent = 'Preview';
 }
 
 function updateMidi() {
+  midiDuration = 0;
+  $('paSong').textContent = $('midiFile').files[0]?.name || 'PizzAndy MIDI';
   stopMidiPreview();
   previewButton.disabled = $('midiPlay').disabled = true;
   if (!midiData) return;
@@ -5124,6 +5289,8 @@ function updateMidi() {
     midiSequence = midiNotes(midiData, +$('midiTrack').value, $('midiMode').value,
       +$('midiSpeed').value, +$('midiOctave').value);
     const seconds = midiSequence.reduce((sum, n) => sum + n.duration_ms, 0) / 1000;
+    midiDuration = seconds;
+    showMidiClock(seconds, 'DURATION');
     setMsg('midiMsg', seconds.toFixed(2) + ' s · ' + midiSequence.length + ' steps', true);
     previewButton.disabled = $('midiPlay').disabled = false;
   } catch (e) {
@@ -5166,6 +5333,7 @@ previewButton.onclick = () => {
     osc.type = 'square';
     osc.connect(gain).connect(ctx.destination);
     let time = ctx.currentTime + 0.05;
+    const started = time;
     osc.start(time);
     for (const {freq_hz, duration_ms} of midiSequence) {
       osc.frequency.setValueAtTime(freq_hz, time);
@@ -5180,6 +5348,15 @@ previewButton.onclick = () => {
     osc.onended = () => { if (ctx === midiAudio) stopMidiPreview(); };
     osc.stop(time);
     previewButton.textContent = 'Stop preview';
+    previewButton.classList.add('playing');
+    $('paPause').disabled = false;
+    function refreshPreview() {
+      const paused = ctx.state === 'suspended';
+      $('paPause').textContent = paused ? '▶ Resume' : 'Ⅱ Pause';
+      showMidiClock(Math.max(0, ctx.currentTime - started), paused ? 'PAUSED' : 'PREVIEW');
+    }
+    refreshPreview();
+    midiTimer = setInterval(refreshPreview, 500);
   } catch (e) {
     stopMidiPreview();
     setMsg('midiMsg', 'Preview failed: ' + e.message);
@@ -5211,10 +5388,9 @@ async function stopSound() {
   stopMidiPreview();
   try {
     const r = await fetch('/api/v0/sound/stop', { method: 'POST' });
-    if (r.ok) {
-      setMsg('soundMsg', 'Sound stopped ✓', true);
-      pollSoundStatus();
-    }
+    if (!r.ok) throw Error('HTTP ' + r.status);
+    setMsg('soundMsg', 'Sound stopped ✓', true);
+    pollSoundStatus();
   } catch (e) {
     setMsg('soundMsg', 'Stop failed: ' + e.message);
   }
