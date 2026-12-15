@@ -1778,8 +1778,6 @@
     #paPlayback { color:#efe6c3; font-size:11px }
     .theme-pizzandy .pa-transport { display:inline-block }
     .theme-pizzandy #midiPlayer .btn { margin:2px 0 }
-    .theme-pizzandy #midiPreview::before { content:'▶ ' }
-    .theme-pizzandy #midiPreview.playing::before { content:'■ ' }
     .theme-pizzandy #midiPlayer .btn:disabled { opacity:.55 }
     @media(max-width:600px) {
       .pa-console .pa-record { flex-basis:100%; max-width:none }
@@ -2141,10 +2139,8 @@
           <label>Articulation <select id="midiGate"><option value="100">Original</option><option value="85">Picked (85%)</option></select></label>
           <label>Octave <select id="midiOctave"><option>-2</option><option>-1</option><option selected>0</option><option>+1</option><option>+2</option></select></label>
         </div>
-        <button type="button" class="btn" id="midiPreview" disabled>Preview</button>
-        <button type="button" class="btn pa-transport" id="paPause" disabled>Ⅱ Pause</button>
-        <button type="button" class="btn pa-transport" id="paStop">■ Stop all</button>
         <button type="button" class="btn pri" id="midiPlay" disabled>Play on Nano 3S</button>
+        <button type="button" class="btn pa-transport" id="paStop">■ Stop Nano</button>
         <div class="msg" id="midiMsg" role="status"></div>
       </div>
 
@@ -5255,10 +5251,7 @@ const midiCatalog = [
 ];
 
 // MIDI controls
-let midiData, midiAudio, midiSequence;
-const previewButton = $('midiPreview');
-// Seven-segment display. The browser audio clock supplies elapsed preview time.
-let midiDuration = 0, midiTimer;
+let midiData, midiSequence;
 function showMidiClock(seconds, label) {
   const clock = $('paDigits');
   const time = String(Math.floor(seconds / 60)).padStart(2, '0') + ':' +
@@ -5279,39 +5272,19 @@ function showMidiClock(seconds, label) {
   $('paPlayback').textContent = label;
 }
 
-function pausePreview() {
-  if (!midiAudio) return;
-  if (midiAudio.state === 'running') midiAudio.suspend();
-  else midiAudio.resume();
-}
-$('paPause').onclick = pausePreview;
 $('paStop').onclick = stopSound;
-showMidiClock(0, 'SELECT A SONG');
-
-function stopMidiPreview() {
-  clearInterval(midiTimer);
-  $('paPause').disabled = true;
-  $('paPause').textContent = 'Ⅱ Pause';
-  previewButton.classList.remove('playing');
-  showMidiClock(midiDuration, midiDuration ? 'DURATION' : 'SELECT A SONG');
-  if (midiAudio) midiAudio.close();
-  midiAudio = null;
-  previewButton.textContent = 'Preview';
-}
 
 function updateMidi() {
-  midiDuration = 0;
-  stopMidiPreview();
-  previewButton.disabled = $('midiPlay').disabled = true;
+  showMidiClock(0, 'SELECT A SONG');
+  $('midiPlay').disabled = true;
   if (!midiData) return;
   try {
     midiSequence = midiNotes(midiData, +$('midiTrack').value, $('midiMode').value,
       +$('midiSpeed').value, +$('midiOctave').value, +$('midiGate').value);
     const seconds = midiSequence.reduce((sum, n) => sum + n.duration_ms, 0) / 1000;
-    midiDuration = seconds;
     showMidiClock(seconds, 'DURATION');
     setMsg('midiMsg', seconds.toFixed(2) + ' s · ' + midiSequence.length + ' steps', true);
-    previewButton.disabled = $('midiPlay').disabled = false;
+    $('midiPlay').disabled = false;
   } catch (e) {
     setMsg('midiMsg', e.message);
   }
@@ -5349,47 +5322,8 @@ songSelect.onchange = () => {
 };
 songSelect.onchange();
 $('midiPlay').onclick = () => playSoundTune('MIDI', midiSequence);
-previewButton.onclick = () => {
-  if (midiAudio) return stopMidiPreview();
-  try {
-    const ctx = midiAudio = new AudioContext();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'square';
-    osc.connect(gain).connect(ctx.destination);
-    let time = ctx.currentTime + 0.05;
-    const started = time;
-    osc.start(time);
-    for (const {freq_hz, duration_ms} of midiSequence) {
-      osc.frequency.setValueAtTime(freq_hz, time);
-      gain.gain.setValueAtTime(0, time);
-      const ramp = Math.min(0.002, duration_ms / 3000);
-      const level = freq_hz ? 0.05 : 0;
-      gain.gain.linearRampToValueAtTime(level, time + ramp);
-      time += duration_ms / 1000;
-      gain.gain.setValueAtTime(level, time - ramp);
-      gain.gain.linearRampToValueAtTime(0, time);
-    }
-    osc.onended = () => { if (ctx === midiAudio) stopMidiPreview(); };
-    osc.stop(time);
-    previewButton.textContent = 'Stop preview';
-    previewButton.classList.add('playing');
-    $('paPause').disabled = false;
-    function refreshPreview() {
-      const paused = ctx.state === 'suspended';
-      $('paPause').textContent = paused ? '▶ Resume' : 'Ⅱ Pause';
-      showMidiClock(Math.max(0, ctx.currentTime - started), paused ? 'PAUSED' : 'PREVIEW');
-    }
-    refreshPreview();
-    midiTimer = setInterval(refreshPreview, 500);
-  } catch (e) {
-    stopMidiPreview();
-    setMsg('midiMsg', 'Preview failed: ' + e.message);
-  }
-};
 
 async function playSoundTune(tune, notes) {
-  stopMidiPreview();
   setMsg('soundMsg', 'Playing ' + tune + '…', true);
   try {
     const r = await fetch('/api/v0/sound/play', {
@@ -5410,7 +5344,6 @@ async function playSoundTune(tune, notes) {
 }
 
 async function stopSound() {
-  stopMidiPreview();
   try {
     const r = await fetch('/api/v0/sound/stop', { method: 'POST' });
     if (!r.ok) throw Error('HTTP ' + r.status);

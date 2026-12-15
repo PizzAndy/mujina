@@ -61,7 +61,7 @@ test('fixed song controls submit only notes and retain built-in play and stop', 
   get('midiOctave').value = '0';
   get('midiMode').value = 'highest';
   get('paDigits').setAttribute = () => {};
-  get('midiPreview').classList = {remove() {}};
+  assert.doesNotMatch(html, /midiPreview|paPause|AudioContext|createOscillator|<audio\b/i);
   const requests = [];
   const fetch = async (url, options) => {
     requests.push([url, options.body && JSON.parse(options.body)]);
@@ -87,7 +87,7 @@ test('fixed song controls submit only notes and retain built-in play and stop', 
   assert.equal(get('midiGate').value, '100');
   assert.equal(get('midiOctave').value, '0');
   await api.playSoundTune('mario');
-  await api.stopSound();
+  await get('paStop').onclick();
   assert.deepEqual(requests, [
     ['/api/v0/sound/play',{notes:picked}],
     ['/api/v0/sound/play',{tune:'mario'}],
