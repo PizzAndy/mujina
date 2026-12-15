@@ -19,26 +19,26 @@ test('both dashboards ship identical, syntactically valid scripts', () => {
 
 test('bundled parser, A4, octave, speed and velocity-zero release', () => {
   const midi = readMidi(Uint8Array.from(Buffer.from('4d546864000000060000000100644d54726b0000000c009045406490450032ff2f00','hex')));
-  assert.deepEqual(convert(midi), [[440,500],[0,250]]);
-  assert.deepEqual(convert(midi,'highest',2,1), [[880,250],[0,125]]);
+  assert.deepEqual(convert(midi), [[440,425],[0,75],[0,250]]);
+  assert.deepEqual(convert(midi,'highest',2,1), [[880,213],[0,37],[0,125]]);
 });
 
 test('conductor tempo across held notes, leading rest and repeated attacks', () => {
   const midi = song([{type:'setTempo',deltaTime:100,microsecondsPerBeat:1000000}],
     [on(50,60),off(100,60),on(0,60),off(50,60)]);
-  assert.deepEqual(convert(midi), [[0,250],[262,750],[262,500]]);
+  assert.deepEqual(convert(midi), [[0,250],[262,638],[0,112],[262,425],[0,75]]);
 });
 
 test('overlap priority and return to held voice', () => {
   const midi = song([on(0,69),on(10,60),off(30,60),off(10,69)]);
-  assert.deepEqual(convert(midi), [[440,250]]);
-  assert.deepEqual(convert(midi,'last'), [[440,50],[262,150],[440,50]]);
+  assert.deepEqual(convert(midi), [[440,213],[0,37]]);
+  assert.deepEqual(convert(midi,'last'), [[440,43],[0,7],[262,128],[0,22],[440,43],[0,7]]);
   assert.deepEqual(convert(song([on(0,60),on(10,69),off(10,69),off(10,60)])),
-    [[262,50],[440,50],[262,50]]);
+    [[262,43],[0,7],[440,43],[0,7],[262,43],[0,7]]);
 });
 
 test('same pitch on different channels retains the correct voice', () => {
-  assert.deepEqual(convert(song([on(0,69),on(10,69,1),off(10,69),off(10,69,1)])), [[440,50],[440,100]]);
+  assert.deepEqual(convert(song([on(0,69),on(10,69,1),off(10,69),off(10,69,1)])), [[440,43],[0,7],[440,85],[0,15]]);
 });
 
 test('long sequences round boundaries without drift or truncation', () => {
@@ -73,7 +73,7 @@ test('dashboard plays only MIDI sequences and retains Nano stop', async () => {
   init(get, {querySelectorAll:() => []}, function(text,value){this.value = value;},
     fetch, noop, noop);
   assert.equal(get('midiSong').length, 15);
-  assert.equal(get('midiGate').value, '85');
+  assert.doesNotMatch(html, /midiGate/);
   assert.equal(get('midiOctave').value, '+1');
   assert.equal(get('midiTrack').length, 4);
   assert.equal(get('midiPlay').disabled, false);
@@ -83,7 +83,6 @@ test('dashboard plays only MIDI sequences and retains Nano stop', async () => {
   assert.equal(picked.reduce((sum,n) => sum+n.duration_ms,0),183351);
   get('midiSong').value = 'mario';
   get('midiSong').onchange();
-  assert.equal(get('midiGate').value, '100');
   assert.equal(get('midiOctave').value, '0');
   await get('midiPlay').onclick();
   const mario = readMidi(fs.readFileSync(path.join(__dirname, 'midi/mario.mid')));
@@ -156,7 +155,7 @@ test('catalog contains only shipped MIDI assets, with no file input', () => {
   }
 });
 
-test('all firmware melodies preserve their note and rest durations at original gate', () => {
+test('all firmware melodies use 85% picked notes without moving rests', () => {
   const rust = fs.readFileSync(path.join(__dirname,'../mujina-miner/src/peripheral/buzzer.rs'),'utf8');
   const ids = [...rust.split('pub const AVAILABLE_TUNES')[1].split('];')[0].matchAll(/"([a-z_]+)"/g)];
   assert.equal(ids.length,13);
@@ -165,10 +164,13 @@ test('all firmware melodies preserve their note and rest durations at original g
     const notes = convert(readMidi(Buffer.from(song.base64,'base64')));
     const body = rust.slice(rust.indexOf('"' + id + '"',rust.indexOf('pub fn get_tune_notes'))).split('])')[0];
     const expected = [...body.matchAll(/freq_hz:\s*(\d+),\s*duration_ms:\s*(\d+)/g)];
-    assert.equal(notes.length, expected.length, id);
-    notes.forEach(([hz,ms],i) => {
-      assert.equal(ms, +expected[i][2], id);
-      assert.ok(Math.abs(hz - expected[i][1]) <= 1, id + ' pitch ' + hz);
-    });
+    let i = 0;
+    for (const [,freq,duration] of expected) {
+      const [hz,ms] = notes[i++];
+      assert.ok(Math.abs(hz - freq) <= 1, id + ' pitch ' + hz);
+      assert.equal(ms, +freq ? Math.round(+duration * 85 / 100) : +duration, id);
+      if (+freq) assert.deepEqual(notes[i++], [0, +duration - ms], id);
+    }
+    assert.equal(i, notes.length, id);
   }
 });

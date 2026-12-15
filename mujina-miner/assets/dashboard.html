@@ -2136,7 +2136,6 @@
           <label style="max-width:100%">Track <select id="midiTrack" style="max-width:100%"></select></label>
           <label>Priority <select id="midiMode"><option value="highest">Highest note</option><option value="last">Last note</option></select></label>
           <label>Speed <select id="midiSpeed"><option value=".5">0.5×</option><option value=".75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
-          <label>Articulation <select id="midiGate"><option value="100">Original</option><option value="85">Picked (85%)</option></select></label>
           <label>Octave <select id="midiOctave"><option>-2</option><option>-1</option><option selected>0</option><option>+1</option><option>+2</option></select></label>
         </div>
         <button type="button" class="btn pri" id="midiPlay" disabled>Play on Nano 3S</button>
@@ -5071,7 +5070,7 @@ return parseMidi
 })();
 
 // Convert only the selected track, using the shared tempo map for format 1.
-function midiNotes({header, tracks}, index, mode, speed, octave, gate = 100) {
+function midiNotes({header, tracks}, index, mode, speed, octave) {
   const ppq = header.ticksPerBeat;
   if (!ppq) throw Error('Unsupported MIDI time division.');
   const timeline = [];
@@ -5124,10 +5123,9 @@ function midiNotes({header, tracks}, index, mode, speed, octave, gate = 100) {
     }
   }
   if (!notes.some(n => n.freq_hz)) throw Error('No playable notes on this track.');
-  // Gate finished voices, never individual tempo or overlap boundaries.
-  if (gate === 100) return notes;
+  // Picked articulation keeps 85% of each completed note, preserving its time slot.
   return notes.flatMap(note => {
-    const tone = Math.max(1, Math.round(note.duration_ms * gate / 100));
+    const tone = Math.max(1, Math.round(note.duration_ms * 0.85));
     if (!note.freq_hz || tone >= note.duration_ms) return [note];
     return [{freq_hz:note.freq_hz, duration_ms:tone},
       {freq_hz:0, duration_ms:note.duration_ms - tone}];
@@ -5183,7 +5181,7 @@ function updateMidi() {
   if (!midiData) return;
   try {
     midiSequence = midiNotes(midiData, +$('midiTrack').value, $('midiMode').value,
-      +$('midiSpeed').value, +$('midiOctave').value, +$('midiGate').value);
+      +$('midiSpeed').value, +$('midiOctave').value);
     const seconds = midiSequence.reduce((sum, n) => sum + n.duration_ms, 0) / 1000;
     showMidiClock(seconds, 'DURATION');
     setMsg('midiMsg', seconds.toFixed(2) + ' s · ' + midiSequence.length + ' steps', true);
@@ -5206,7 +5204,6 @@ songSelect.onchange = () => {
   $('paSong').textContent = song?.title || 'PizzAndy MIDI';
   if (!song) return;
   $('midiOctave').value = song.id === 'raining' ? '+1' : '0';
-  $('midiGate').value = song.id === 'raining' ? '85' : '100';
   $('midiMode').value = song.id === 'foggy' ? 'last' : 'highest';
   $('midiSpeed').value = '1';
   try {
