@@ -166,7 +166,10 @@ U-Boot splash.
 2. **Configure Stratum Pool:**
    * Click the **Pool** menu in the top navigation bar.
    * **Stratum URL:** e.g. `stratum+tcp://pool.256foundation.org:3333` or `stratum+tcp://parasite.wtf:42069`
-   * **Worker:** `your_btc_address.worker_name`
+   * Fresh USB images from this fork split hash time equally between IxTech and 256 Foundation.
+     Both entries use the fork owner's public npub and the worker `Nano3S-PizzAndy_Flavor`.
+     **Check both payout identities before mining.** Replace them with your own pool usernames
+     if you are building for another miner. The OTA bundle preserves saved pool preferences.
    * Click **Apply & Save**.
 3. **Select Tuning Profile:**
    * In the **Tuning** sheet, choose:

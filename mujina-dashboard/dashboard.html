@@ -3982,8 +3982,10 @@ async function applyPsuProfile() {
 }
 
 // ---- Pool (Multi-Pool) ----
+const DEFAULT_POOL_WORKER = 'npub1tswhx28szrmzjh693qcv0fdfa8tq47hywdcnm3kka3ftygtdy4gqsnudh7.Nano3S-PizzAndy_Flavor';
 const MP_PRESETS = [
-  { label: 'IxTech Pool (ixtech-pool.xyz:3456)', url: 'stratum+tcp://ixtech-pool.xyz:3456', pass: 'x' },
+  { label: 'IxTech Pool (ixtech-pool.xyz:3456)', url: 'stratum+tcp://ixtech-pool.xyz:3456', user: DEFAULT_POOL_WORKER, pass: 'x' },
+  { label: '256 Foundation (pool.256foundation.org:3333)', url: 'stratum+tcp://pool.256foundation.org:3333', user: DEFAULT_POOL_WORKER, pass: 'x' },
   { label: 'AtlasPool Solo (solo.atlaspool.io:3333)', url: 'stratum+tcp://solo.atlaspool.io:3333', pass: 'x' },
   { label: 'CKPool Solo (solo.ckpool.org:3333)', url: 'stratum+tcp://solo.ckpool.org:3333', pass: 'x' },
   { label: 'Parasite Pool (parasite.wtf:42069)', url: 'stratum+tcp://parasite.wtf:42069', pass: 'x' },
@@ -4102,11 +4104,17 @@ function mpRender() {
       const v = e.target.value;
       if (!v) return;
       mpEditing = true;
-      mpPools[i].url = v;
-      urlInp.value = v;
-      if (!mpPools[i].password && !mpPools[i].password_set) {
-        const pr = MP_PRESETS.find(x => x.url === v);
-        if (pr && pr.pass) { mpPools[i].password = pr.pass; passInp.value = pr.pass; }
+      const pool = mpPools[i];
+      const previous = MP_PRESETS.find(x => x.url === pool.url);
+      const preset = MP_PRESETS.find(x => x.url === v);
+      pool.url = urlInp.value = v;
+      const useDefault = !pool.user || pool.user === 'YOUR_WALLET.YOUR_WORKER' || pool.user === previous?.user;
+      if (useDefault || (preset?.user && pool.inheritedUser)) {
+        pool.user = preset?.user || '';
+        card.querySelector('[data-k="user"]').value = pool.user;
+      }
+      if (!pool.password && !pool.password_set && preset?.pass) {
+        pool.password = passInp.value = preset.pass;
       }
       mpPaintSum();
     });
@@ -4118,7 +4126,7 @@ function mpRender() {
       presetSel.value = hit ? hit.url : '';
       mpPaintSum();
     });
-    card.querySelector('[data-k="user"]').addEventListener('input', e => { mpEditing = true; mpPools[i].user = e.target.value; mpPaintSum(); });
+    card.querySelector('[data-k="user"]').addEventListener('input', e => { mpEditing = true; mpPools[i].inheritedUser = false; mpPools[i].user = e.target.value; mpPaintSum(); });
     passInp.addEventListener('input', e => { mpEditing = true; mpPools[i].password = e.target.value; mpPaintSum(); });
     const rng = card.querySelector('.mp-weight-range');
     const num = card.querySelector('.mp-weight-num');
@@ -4230,6 +4238,7 @@ if ($('poolAdd')) $('poolAdd').addEventListener('click', () => {
   mpEditing = true;
   const np = mpBlank();
   if (mpPools.length && mpPools[0].user) np.user = mpPools[0].user;
+  np.inheritedUser = true;
   mpPools.push(np);
   if (mpPools.length === 1) mpPools[0].weight = 100;
   mpRender();

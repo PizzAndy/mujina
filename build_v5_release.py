@@ -1,4 +1,5 @@
 import os
+import json
 import shutil
 import subprocess
 import struct
@@ -99,14 +100,24 @@ for df in donor_files:
         os.remove(df)
         print(f"  [P1] Stripped donor artifact: {os.path.basename(df)}")
 
-# [P1] Sanitize pool configs to clean IxTech Pool default placeholder (replacing donor wallet)
-pool_path = os.path.join(data_stage, "userconfig", "pool.conf")
-with open(pool_path, "w") as f:
-    f.write("url=stratum+tcp://ixtech-pool.xyz:3456\nuser=YOUR_WALLET.YOUR_WORKER\n")
-
-cgminer_path = os.path.join(data_stage, "userconfig", "cgminer.conf")
-with open(cgminer_path, "w") as f:
-    f.write("""{\n  "pools": {\n    "pool0": {\n      "url": "stratum+tcp://ixtech-pool.xyz:3456",\n      "user": "YOUR_WALLET.YOUR_WORKER",\n      "pass": "x"\n    }\n  },\n  "standard": "--lowmem --real-quiet"\n}\n""")
+# Fresh images use the multi-pool configuration. Mirror pool 1 for legacy readers.
+default_worker = 'npub1tswhx28szrmzjh693qcv0fdfa8tq47hywdcnm3kka3ftygtdy4gqsnudh7.Nano3S-PizzAndy_Flavor'
+default_pools = [
+    {"url": "stratum+tcp://ixtech-pool.xyz:3456", "user": default_worker, "pass": "x"},
+    {"url": "stratum+tcp://pool.256foundation.org:3333", "user": default_worker, "pass": "x"},
+]
+config_dir = os.path.join(data_stage, "userconfig")
+with open(os.path.join(config_dir, "pools.conf"), "w") as f:
+    for i, pool in enumerate(default_pools):
+        for key, value in pool.items():
+            f.write(f"{i}.{key}={value}\n")
+        f.write(f"{i}.weight=50\n")
+with open(os.path.join(config_dir, "pool.conf"), "w") as f:
+    for key, value in default_pools[0].items():
+        f.write(f"{key}={value}\n")
+with open(os.path.join(config_dir, "cgminer.conf"), "w") as f:
+    json.dump({"pools": {f"pool{i}": p for i, p in enumerate(default_pools)},
+               "standard": "--lowmem --real-quiet"}, f, indent=2)
 
 wpa_path = os.path.join(data_stage, "userconfig", "wpa_supplicant.conf")
 with open(wpa_path, "w") as f:
