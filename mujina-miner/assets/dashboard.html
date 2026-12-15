@@ -2105,10 +2105,10 @@
   <div class="modal menusheet" id="menu-sound">
     <div class="sheet">
       <div class="sheet-hdr">
-        <h2>Buzzer & Sound Themes</h2>
+        <h2>Nano 3S Sounds</h2>
         <button type="button" class="btn sheetclose" data-close="1">&#10005; Close</button>
       </div>
-      <div class="subhead">Hardware PWM speaker test & celebration anthems</div>
+      <div class="subhead">Choose a MIDI song to play on the Nano 3S buzzer.</div>
 
       <!-- Live sound status -->
       <div class="sec" style="margin-top:14px">Sound Status<span class="sec-sub">device hardware /dev/input/event1</span></div>
@@ -2142,112 +2142,6 @@
         <button type="button" class="btn pri" id="midiPlay" disabled>Play on Nano 3S</button>
         <button type="button" class="btn pa-transport" id="paStop">■ Stop Nano</button>
         <div class="msg" id="midiMsg" role="status"></div>
-      </div>
-
-      <!-- Mining Celebrations -->
-      <div class="sec" style="margin-top:16px">Mining Celebrations<span class="sec-sub">sound effects on pool events</span></div>
-      <div class="card" style="max-width:560px">
-        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)">
-          <div>
-            <div style="font-weight:700;font-size:13px;color:var(--ink)">New High Difficulty Share</div>
-            <small style="color:var(--dim)">Ascending 8-bit jackpot arpeggio (C5 -> G6)</small>
-          </div>
-          <button class="btn pri sound-play-btn" data-tune="high_diff" style="padding:6px 14px;font-size:11px">▶ Play</button>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:10px 0 4px">
-          <div>
-            <div style="font-weight:700;font-size:13px;color:var(--gold,#ffcc00)">Block Found Victory</div>
-            <small style="color:var(--dim)">Triumphant victory fanfare (Bitcoin block solve)</small>
-          </div>
-          <button class="btn pri sound-play-btn" data-tune="block_found" style="padding:6px 14px;font-size:11px;border-color:var(--gold,#ffcc00);color:var(--gold,#ffcc00)">▶ Play</button>
-        </div>
-      </div>
-
-      <!-- Theme & Holiday Chimes -->
-      <div class="sec" style="margin-top:16px">Theme & Holiday Chimes<span class="sec-sub">matched to LED animations</span></div>
-      <div class="card" style="max-width:560px">
-        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)">
-          <div>
-            <div style="font-weight:700;font-size:13px;color:var(--ink)">Jingle Bells</div>
-            <small style="color:var(--dim)">Christmas LED holiday chorus</small>
-          </div>
-          <button class="btn pri sound-play-btn" data-tune="jingle_bells" style="padding:6px 14px;font-size:11px">▶ Play</button>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)">
-          <div>
-            <div style="font-weight:700;font-size:13px;color:var(--ink)">Star-Spangled Banner</div>
-            <small style="color:var(--dim)">Independence Day patriotic anthem</small>
-          </div>
-          <button class="btn pri sound-play-btn" data-tune="star_spangled" style="padding:6px 14px;font-size:11px">▶ Play</button>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)">
-          <div>
-            <div style="font-weight:700;font-size:13px;color:var(--ink)">The Marines' Hymn</div>
-            <small style="color:var(--dim)">United States Marine Corps anthem (From the Halls of Montezuma)</small>
-          </div>
-          <button class="btn pri sound-play-btn" data-tune="marines_hymn" style="padding:6px 14px;font-size:11px">▶ Play</button>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)">
-          <div>
-            <div style="font-weight:700;font-size:13px;color:var(--ink)">Halloween Spooky Sounds</div>
-            <small style="color:var(--dim)">Bach Toccata & Fugue opening + chromatic descent</small>
-          </div>
-          <button class="btn pri sound-play-btn" data-tune="halloween" style="padding:6px 14px;font-size:11px">▶ Play</button>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)">
-          <div>
-            <div style="font-weight:700;font-size:13px;color:var(--ink)">Knight Rider Theme</div>
-            <small style="color:var(--dim)">KITT scanner synth hook (D minor arpeggios)</small>
-          </div>
-          <button class="btn pri sound-play-btn" data-tune="knight_rider" style="padding:6px 14px;font-size:11px">▶ Play</button>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)">
-          <div>
-            <div style="font-weight:700;font-size:13px;color:var(--ink)">Classic Nokia Ringtone</div>
-            <small style="color:var(--dim)">Gran Vals (Francisco Tarrega)</small>
-          </div>
-          <button class="btn pri sound-play-btn" data-tune="nokia" style="padding:6px 14px;font-size:11px">▶ Play</button>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)">
-          <div>
-            <div style="font-weight:700;font-size:13px;color:var(--ink)">Star Wars: Imperial March</div>
-            <small style="color:var(--dim)">Darth Vader's Theme (John Williams)</small>
-          </div>
-          <button class="btn pri sound-play-btn" data-tune="imperial_march" style="padding:6px 14px;font-size:11px">▶ Play</button>
-        </div>
-      </div>
-
-      <!-- Retro Video Games -->
-      <div class="sec" style="margin-top:16px">Retro Video Games<span class="sec-sub">classic 8-bit chip melodies</span></div>
-      <div class="card" style="max-width:560px">
-        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)">
-          <div>
-            <div style="font-weight:700;font-size:13px;color:var(--ink)">Super Mario Bros</div>
-            <small style="color:var(--dim)">Overworld theme opening & verse</small>
-          </div>
-          <button class="btn pri sound-play-btn" data-tune="mario" style="padding:6px 14px;font-size:11px">▶ Play</button>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)">
-          <div>
-            <div style="font-weight:700;font-size:13px;color:var(--ink)">Sonic the Hedgehog</div>
-            <small style="color:var(--dim)">SEGA chant + Title Screen fanfare (Masato Nakamura)</small>
-          </div>
-          <button class="btn pri sound-play-btn" data-tune="sonic" style="padding:6px 14px;font-size:11px">▶ Play</button>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)">
-          <div>
-            <div style="font-weight:700;font-size:13px;color:var(--ink)">Street Fighter II (Theme of World Warriors)</div>
-            <small style="color:var(--dim)">Official Main Title Theme (Yoko Shimomura)</small>
-          </div>
-          <button class="btn pri sound-play-btn" data-tune="street_fighter" style="padding:6px 14px;font-size:11px">▶ Play</button>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:8px 0 4px">
-          <div>
-            <div style="font-weight:700;font-size:13px;color:var(--ink)">Star Trek: The Next Generation</div>
-            <small style="color:var(--dim)">Courage Fanfare &amp; Goldsmith March Theme</small>
-          </div>
-          <button class="btn pri sound-play-btn" data-tune="star_trek" style="padding:6px 14px;font-size:11px">▶ Play</button>
-        </div>
       </div>
     </div>
   </div>
@@ -5321,27 +5215,26 @@ songSelect.onchange = () => {
   }
 };
 songSelect.onchange();
-$('midiPlay').onclick = () => playSoundTune('MIDI', midiSequence);
-
-async function playSoundTune(tune, notes) {
-  setMsg('soundMsg', 'Playing ' + tune + '…', true);
+$('midiPlay').onclick = async () => {
+  if (!midiSequence?.length) return;
+  const title = $('paSong').textContent;
+  setMsg('soundMsg', 'Playing ' + title + '…', true);
   try {
     const r = await fetch('/api/v0/sound/play', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(notes ? { notes } : { tune })
+      body: JSON.stringify({ notes: midiSequence })
     });
     if (!r.ok) {
       const err = await r.text();
       throw new Error(err || ('HTTP ' + r.status));
     }
-    const d = await r.json();
-    setMsg('soundMsg', d.message || ('Playing ' + tune), true);
+    setMsg('soundMsg', 'Sent to Nano 3S — ' + title, true);
     pollSoundStatus();
   } catch (e) {
     setMsg('soundMsg', 'Playback failed: ' + e.message);
   }
-}
+};
 
 async function stopSound() {
   try {
@@ -5356,12 +5249,6 @@ async function stopSound() {
 
 const sStop = $('soundStopBtn');
 if (sStop) sStop.addEventListener('click', stopSound);
-document.querySelectorAll('.sound-play-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const tune = btn.dataset.tune;
-    if (tune) playSoundTune(tune);
-  });
-});
 
 loadPool();
 applySystem();

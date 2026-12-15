@@ -49,7 +49,7 @@ test('long sequences round boundaries without drift or truncation', () => {
   assert.equal(notes.reduce((sum, [,ms]) => sum + ms, 0),5000);
 });
 
-test('fixed song controls submit only notes and retain built-in play and stop', async () => {
+test('dashboard plays only MIDI sequences and retains Nano stop', async () => {
   const controls = {};
   const get = id => controls[id] ??= {};
   for (const id of ['midiTrack', 'midiSong']) Object.assign(get(id), {
@@ -68,10 +68,9 @@ test('fixed song controls submit only notes and retain built-in play and stop', 
     return {ok:true, json:async () => ({ok:true})};
   };
   const init = new Function('$','document','Option','fetch','setMsg','pollSoundStatus',
-    html.slice(html.indexOf('const readMidi ='), html.indexOf('const sStop =')) +
-    '\nreturn {playSoundTune, stopSound}');
+    html.slice(html.indexOf('const readMidi ='), html.indexOf('const sStop =')));
   const noop = () => {};
-  const api = init(get, {querySelectorAll:() => []}, function(text,value){this.value = value;},
+  init(get, {querySelectorAll:() => []}, function(text,value){this.value = value;},
     fetch, noop, noop);
   assert.equal(get('midiSong').length, 15);
   assert.equal(get('midiGate').value, '85');
@@ -86,11 +85,12 @@ test('fixed song controls submit only notes and retain built-in play and stop', 
   get('midiSong').onchange();
   assert.equal(get('midiGate').value, '100');
   assert.equal(get('midiOctave').value, '0');
-  await api.playSoundTune('mario');
+  await get('midiPlay').onclick();
+  const mario = readMidi(fs.readFileSync(path.join(__dirname, 'midi/mario.mid')));
   await get('paStop').onclick();
   assert.deepEqual(requests, [
     ['/api/v0/sound/play',{notes:picked}],
-    ['/api/v0/sound/play',{tune:'mario'}],
+    ['/api/v0/sound/play',{notes:midiNotes(mario,0,'highest',1,0)}],
     ['/api/v0/sound/stop',undefined]
   ]);
 });
@@ -146,7 +146,8 @@ test('PizzAndy uses accepted shares, raw record difficulty and live status', () 
 
 test('catalog contains only shipped MIDI assets, with no file input', () => {
   assert.doesNotMatch(html, /midiFile|voodoo_people|accept="[^"]*\.mid/);
-  const builtins = [...html.matchAll(/data-tune="([^"]+)"/g)].map(m => m[1]);
+  assert.doesNotMatch(html, /data-tune=|sound-play-btn|playSoundTune/);
+  const builtins = fs.readdirSync(path.join(__dirname,'midi')).filter(f => f.endsWith('.mid')).map(f => f.slice(0,-4));
   assert.deepEqual(midiCatalog.map(s => s.id).sort(), ['raining','foggy',...builtins].sort());
   for (const song of midiCatalog) {
     const file = {raining:'fixtures/slayer-raining-blood.mid', foggy:'fixtures/foggy-mountain-breakdown.mid'}[song.id]
