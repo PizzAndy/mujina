@@ -1939,6 +1939,20 @@
         <div class="msg" id="soundMsg" style="margin-top:8px"></div>
       </div>
 
+      <div class="sec" style="margin-top:16px">MIDI Player<span class="sec-sub">processed in this browser</span></div>
+      <div class="card" id="midiPlayer" style="max-width:560px">
+        <label>MIDI file <input id="midiFile" type="file" accept=".mid,.midi,audio/midi" style="max-width:100%"></label>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;margin:14px 0">
+          <label style="max-width:100%">Track <select id="midiTrack" style="max-width:100%"></select></label>
+          <label>Priority <select id="midiMode"><option value="highest">Highest note</option><option value="last">Last note</option></select></label>
+          <label>Speed <select id="midiSpeed"><option value=".5">0.5×</option><option value=".75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+          <label>Octave <select id="midiOctave"><option>-2</option><option>-1</option><option selected>0</option><option>+1</option><option>+2</option></select></label>
+        </div>
+        <button type="button" class="btn" id="midiPreview" disabled>Preview</button>
+        <button type="button" class="btn pri" id="midiPlay" disabled>Play on Nano 3S</button>
+        <div class="msg" id="midiMsg" role="status"></div>
+      </div>
+
       <!-- Mining Celebrations -->
       <div class="sec" style="margin-top:16px">Mining Celebrations<span class="sec-sub">sound effects on pool events</span></div>
       <div class="card" style="max-width:560px">
@@ -4542,13 +4556,520 @@ async function pollSoundStatus() {
   } catch (e) {}
 }
 
-async function playSoundTune(tune) {
+/* midi-file 1.2.4 (parser only, browser export and length guard)
+[The MIT License](http://opensource.org/licenses/MIT)
+
+Copyright © 2016 Carter Thaxton
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+*/
+const readMidi = (() => {
+// data can be any array-like object.  It just needs to support .length, .slice, and an element getter []
+
+function parseMidi(data) {
+  var p = new Parser(data)
+
+  var headerChunk = p.readChunk()
+  if (headerChunk.id != 'MThd')
+    throw "Bad MIDI file.  Expected 'MHdr', got: '" + headerChunk.id + "'"
+  var header = parseHeader(headerChunk.data)
+
+  var tracks = []
+  for (var i=0; !p.eof() && i < header.numTracks; i++) {
+    var trackChunk = p.readChunk()
+    if (trackChunk.id != 'MTrk')
+      throw "Bad MIDI file.  Expected 'MTrk', got: '" + trackChunk.id + "'"
+    var track = parseTrack(trackChunk.data)
+    tracks.push(track)
+  }
+
+  return {
+    header: header,
+    tracks: tracks
+  }
+}
+
+
+function parseHeader(data) {
+  var p = new Parser(data)
+
+  var format = p.readUInt16()
+  var numTracks = p.readUInt16()
+
+  var result = {
+    format: format,
+    numTracks: numTracks
+  }
+
+  var timeDivision = p.readUInt16()
+  if (timeDivision & 0x8000) {
+    result.framesPerSecond = 0x100 - (timeDivision >> 8)
+    result.ticksPerFrame = timeDivision & 0xFF
+  } else {
+    result.ticksPerBeat = timeDivision
+  }
+
+  return result
+}
+
+function parseTrack(data) {
+  var p = new Parser(data)
+
+  var events = []
+  while (!p.eof()) {
+    var event = readEvent()
+    events.push(event)
+  }
+
+  return events
+
+  var lastEventTypeByte = null
+
+  function readEvent() {
+    var event = {}
+    event.deltaTime = p.readVarInt()
+
+    var eventTypeByte = p.readUInt8()
+
+    if ((eventTypeByte & 0xf0) === 0xf0) {
+      // system / meta event
+      if (eventTypeByte === 0xff) {
+        // meta event
+        event.meta = true
+        var metatypeByte = p.readUInt8()
+        var length = p.readVarInt()
+        switch (metatypeByte) {
+          case 0x00:
+            event.type = 'sequenceNumber'
+            if (length !== 2) throw "Expected length for sequenceNumber event is 2, got " + length
+            event.number = p.readUInt16()
+            return event
+          case 0x01:
+            event.type = 'text'
+            event.text = p.readString(length)
+            return event
+          case 0x02:
+            event.type = 'copyrightNotice'
+            event.text = p.readString(length)
+            return event
+          case 0x03:
+            event.type = 'trackName'
+            event.text = p.readString(length)
+            return event
+          case 0x04:
+            event.type = 'instrumentName'
+            event.text = p.readString(length)
+            return event
+          case 0x05:
+            event.type = 'lyrics'
+            event.text = p.readString(length)
+            return event
+          case 0x06:
+            event.type = 'marker'
+            event.text = p.readString(length)
+            return event
+          case 0x07:
+            event.type = 'cuePoint'
+            event.text = p.readString(length)
+            return event
+          case 0x20:
+            event.type = 'channelPrefix'
+            if (length != 1) throw "Expected length for channelPrefix event is 1, got " + length
+            event.channel = p.readUInt8()
+            return event
+          case 0x21:
+            event.type = 'portPrefix'
+            if (length != 1) throw "Expected length for portPrefix event is 1, got " + length
+            event.port = p.readUInt8()
+            return event
+          case 0x2f:
+            event.type = 'endOfTrack'
+            if (length != 0) throw "Expected length for endOfTrack event is 0, got " + length
+            return event
+          case 0x51:
+            event.type = 'setTempo';
+            if (length != 3) throw "Expected length for setTempo event is 3, got " + length
+            event.microsecondsPerBeat = p.readUInt24()
+            return event
+          case 0x54:
+            event.type = 'smpteOffset';
+            if (length != 5) throw "Expected length for smpteOffset event is 5, got " + length
+            var hourByte = p.readUInt8()
+            var FRAME_RATES = { 0x00: 24, 0x20: 25, 0x40: 29, 0x60: 30 }
+            event.frameRate = FRAME_RATES[hourByte & 0x60]
+            event.hour = hourByte & 0x1f
+            event.min = p.readUInt8()
+            event.sec = p.readUInt8()
+            event.frame = p.readUInt8()
+            event.subFrame = p.readUInt8()
+            return event
+          case 0x58:
+            event.type = 'timeSignature'
+            if (length != 2 && length != 4) throw "Expected length for timeSignature event is 4 or 2, got " + length
+            event.numerator = p.readUInt8()
+            event.denominator = (1 << p.readUInt8())
+            if (length === 4) {
+              event.metronome = p.readUInt8()
+              event.thirtyseconds = p.readUInt8()
+            } else {
+              event.metronome = 0x24
+              event.thirtyseconds = 0x08
+            }
+            return event
+          case 0x59:
+            event.type = 'keySignature'
+            if (length != 2) throw "Expected length for keySignature event is 2, got " + length
+            event.key = p.readInt8()
+            event.scale = p.readUInt8()
+            return event
+          case 0x7f:
+            event.type = 'sequencerSpecific'
+            event.data = p.readBytes(length)
+            return event
+          default:
+            event.type = 'unknownMeta'
+            event.data = p.readBytes(length)
+            event.metatypeByte = metatypeByte
+            return event
+        }
+      } else if (eventTypeByte == 0xf0) {
+        event.type = 'sysEx'
+        var length = p.readVarInt()
+        event.data = p.readBytes(length)
+        return event
+      } else if (eventTypeByte == 0xf7) {
+        event.type = 'endSysEx'
+        var length = p.readVarInt()
+        event.data = p.readBytes(length)
+        return event
+      } else {
+        throw "Unrecognised MIDI event type byte: " + eventTypeByte
+      }
+    } else {
+      // channel event
+      var param1
+      if ((eventTypeByte & 0x80) === 0) {
+        // running status - reuse lastEventTypeByte as the event type.
+        // eventTypeByte is actually the first parameter
+        if (lastEventTypeByte === null)
+          throw "Running status byte encountered before status byte"
+        param1 = eventTypeByte
+        eventTypeByte = lastEventTypeByte
+        event.running = true
+      } else {
+        param1 = p.readUInt8()
+        lastEventTypeByte = eventTypeByte
+      }
+      var eventType = eventTypeByte >> 4
+      event.channel = eventTypeByte & 0x0f
+      switch (eventType) {
+        case 0x08:
+          event.type = 'noteOff'
+          event.noteNumber = param1
+          event.velocity = p.readUInt8()
+          return event
+        case 0x09:
+          var velocity = p.readUInt8()
+          event.type = velocity === 0 ? 'noteOff' : 'noteOn'
+          event.noteNumber = param1
+          event.velocity = velocity
+          if (velocity === 0) event.byte9 = true
+          return event
+        case 0x0a:
+          event.type = 'noteAftertouch'
+          event.noteNumber = param1
+          event.amount = p.readUInt8()
+          return event
+        case 0x0b:
+          event.type = 'controller'
+          event.controllerType = param1
+          event.value = p.readUInt8()
+          return event
+        case 0x0c:
+          event.type = 'programChange'
+          event.programNumber = param1
+          return event
+        case 0x0d:
+          event.type = 'channelAftertouch'
+          event.amount = param1
+          return event
+        case 0x0e:
+          event.type = 'pitchBend'
+          event.value = (param1 + (p.readUInt8() << 7)) - 0x2000
+          return event
+        default:
+          throw "Unrecognised MIDI event type: " + eventType
+      }
+    }
+  }
+}
+
+function Parser(data) {
+  this.buffer = data
+  this.bufferLen = this.buffer.length
+  this.pos = 0
+}
+
+Parser.prototype.eof = function() {
+  return this.pos >= this.bufferLen
+}
+
+Parser.prototype.readUInt8 = function() {
+  var result = this.buffer[this.pos]
+  this.pos += 1
+  return result
+}
+
+Parser.prototype.readInt8 = function() {
+  var u = this.readUInt8()
+  if (u & 0x80)
+    return u - 0x100
+  else
+    return u
+}
+
+Parser.prototype.readUInt16 = function() {
+  var b0 = this.readUInt8(),
+      b1 = this.readUInt8()
+
+    return (b0 << 8) + b1
+}
+
+Parser.prototype.readInt16 = function() {
+  var u = this.readUInt16()
+  if (u & 0x8000)
+    return u - 0x10000
+  else
+    return u
+}
+
+Parser.prototype.readUInt24 = function() {
+  var b0 = this.readUInt8(),
+      b1 = this.readUInt8(),
+      b2 = this.readUInt8()
+
+    return (b0 << 16) + (b1 << 8) + b2
+}
+
+Parser.prototype.readInt24 = function() {
+  var u = this.readUInt24()
+  if (u & 0x800000)
+    return u - 0x1000000
+  else
+    return u
+}
+
+Parser.prototype.readUInt32 = function() {
+  var b0 = this.readUInt8(),
+      b1 = this.readUInt8(),
+      b2 = this.readUInt8(),
+      b3 = this.readUInt8()
+
+    return (b0 << 24) + (b1 << 16) + (b2 << 8) + b3
+}
+
+Parser.prototype.readBytes = function(len) {
+  if (len < 0 || len > this.buffer.length - this.pos) throw Error('Invalid MIDI length');
+  var bytes = this.buffer.slice(this.pos, this.pos + len)
+  this.pos += len
+  return bytes
+}
+
+Parser.prototype.readString = function(len) {
+  var bytes = this.readBytes(len)
+  return String.fromCharCode.apply(null, bytes)
+}
+
+Parser.prototype.readVarInt = function() {
+  var result = 0
+  while (!this.eof()) {
+    var b = this.readUInt8()
+    if (b & 0x80) {
+      result += (b & 0x7f)
+      result <<= 7
+    } else {
+      // b is last byte
+      return result + b
+    }
+  }
+  // premature eof
+  return result
+}
+
+Parser.prototype.readChunk = function() {
+  var id = this.readString(4)
+  var length = this.readUInt32()
+  var data = this.readBytes(length)
+  return {
+    id: id,
+    length: length,
+    data: data
+  }
+}
+
+return parseMidi
+})();
+
+// Convert only the selected track, using the shared tempo map for format 1.
+function midiNotes({header, tracks}, index, mode, speed, octave) {
+  const ppq = header.ticksPerBeat;
+  if (!ppq) throw Error('Choose a MIDI file with ticks per beat (PPQ).');
+  const timeline = [];
+  let end = 0;
+  tracks.forEach((track, i) => {
+    if (i !== index && header.format !== 1) return;
+    let tick = 0;
+    for (const event of track) {
+      tick += event.deltaTime;
+      if (event.type === 'setTempo' || (i === index && ['noteOn', 'noteOff'].includes(event.type))) {
+        timeline.push({tick, event});
+      }
+    }
+    if (i === index) end = tick;
+  });
+  timeline.push({tick: end, event: {type: 'end'}});
+  timeline.sort((a, b) => a.tick - b.tick);
+
+  const active = [];
+  const notes = [];
+  let tempo = 500000, tick = 0, micros = 0, emitted = 0, previous;
+  for (const point of timeline) {
+    const event = point.event;
+    micros += (point.tick - tick) * tempo / ppq;
+    tick = point.tick;
+    // Round absolute boundaries so fractional milliseconds never accumulate.
+    const ms = Math.round(micros / (1000 * speed));
+    if (ms > 0xffffffff) throw Error('Track duration exceeds the sound API range.');
+    if (ms > emitted) {
+      let voice;
+      for (const note of active) {
+        if (!voice || mode === 'last' || note.noteNumber >= voice.noteNumber) voice = note;
+      }
+      if (notes.length && voice === previous) {
+        notes[notes.length - 1].duration_ms += ms - emitted;
+      } else {
+        const freq_hz = voice ? Math.round(440 * 2 ** ((voice.noteNumber - 69) / 12 + octave)) : 0;
+        if (freq_hz > 20000) throw Error('Pitch exceeds 20 kHz. Lower the octave.');
+        notes.push({freq_hz, duration_ms: ms - emitted});
+      }
+      previous = voice;
+      emitted = ms;
+    }
+    if (event.type === 'end') break;
+    if (event.type === 'setTempo') tempo = event.microsecondsPerBeat;
+    else if (event.type === 'noteOn' && event.velocity) active.push(event);
+    else {
+      const i = active.findIndex(n => n.channel === event.channel && n.noteNumber === event.noteNumber);
+      if (i >= 0) active.splice(i, 1);
+    }
+  }
+  if (!notes.some(n => n.freq_hz)) throw Error('No playable notes on this track.');
+  return notes;
+}
+
+// MIDI controls
+let midiData, midiAudio, midiSequence;
+const previewButton = $('midiPreview');
+function stopMidiPreview() {
+  if (midiAudio) midiAudio.close();
+  midiAudio = null;
+  previewButton.textContent = 'Preview';
+}
+
+function updateMidi() {
+  stopMidiPreview();
+  previewButton.disabled = $('midiPlay').disabled = true;
+  if (!midiData) return;
+  try {
+    midiSequence = midiNotes(midiData, +$('midiTrack').value, $('midiMode').value,
+      +$('midiSpeed').value, +$('midiOctave').value);
+    const seconds = midiSequence.reduce((sum, n) => sum + n.duration_ms, 0) / 1000;
+    setMsg('midiMsg', seconds.toFixed(2) + ' s · ' + midiSequence.length + ' steps', true);
+    previewButton.disabled = $('midiPlay').disabled = false;
+  } catch (e) {
+    setMsg('midiMsg', e.message);
+  }
+}
+
+$('midiFile').onchange = async function () {
+  const file = this.files[0];
+  midiData = null;
+  updateMidi();
+  const select = $('midiTrack');
+  select.replaceChildren();
+  if (!file) return;
+  try {
+    if (file.size > 2 * 1024 * 1024) throw Error('Choose a MIDI file up to 2 MiB.');
+    const bytes = await file.arrayBuffer();
+    if (this.files[0] !== file) return;
+    midiData = readMidi(new Uint8Array(bytes));
+    midiData.tracks.forEach((track, i) => {
+      if (!track.some(e => e.type === 'noteOn' && e.velocity)) return;
+      const name = track.find(e => e.type === 'trackName');
+      select.add(new Option('Track ' + (i + 1) + (name ? ' · ' + name.text : ''), i));
+    });
+    if (!select.length) throw Error('No note tracks found.');
+    updateMidi();
+  } catch (e) {
+    midiData = null;
+    setMsg('midiMsg', e.message || 'Invalid MIDI file.');
+  }
+};
+document.querySelectorAll('#midiPlayer select').forEach(el => el.onchange = updateMidi);
+$('midiPlay').onclick = () => playSoundTune('MIDI', midiSequence);
+previewButton.onclick = () => {
+  if (midiAudio) return stopMidiPreview();
+  try {
+    const ctx = midiAudio = new AudioContext();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'square';
+    osc.connect(gain).connect(ctx.destination);
+    let time = ctx.currentTime + 0.05;
+    osc.start(time);
+    for (const {freq_hz, duration_ms} of midiSequence) {
+      osc.frequency.setValueAtTime(freq_hz, time);
+      gain.gain.setValueAtTime(0, time);
+      const ramp = Math.min(0.002, duration_ms / 3000);
+      const level = freq_hz ? 0.05 : 0;
+      gain.gain.linearRampToValueAtTime(level, time + ramp);
+      time += duration_ms / 1000;
+      gain.gain.setValueAtTime(level, time - ramp);
+      gain.gain.linearRampToValueAtTime(0, time);
+    }
+    osc.onended = () => { if (ctx === midiAudio) stopMidiPreview(); };
+    osc.stop(time);
+    previewButton.textContent = 'Stop preview';
+  } catch (e) {
+    stopMidiPreview();
+    setMsg('midiMsg', 'Preview failed: ' + e.message);
+  }
+};
+
+async function playSoundTune(tune, notes) {
+  stopMidiPreview();
   setMsg('soundMsg', 'Playing ' + tune + '…', true);
   try {
     const r = await fetch('/api/v0/sound/play', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tune: tune })
+      body: JSON.stringify(notes ? { notes } : { tune })
     });
     if (!r.ok) {
       const err = await r.text();
@@ -4563,6 +5084,7 @@ async function playSoundTune(tune) {
 }
 
 async function stopSound() {
+  stopMidiPreview();
   try {
     const r = await fetch('/api/v0/sound/stop', { method: 'POST' });
     if (r.ok) {

@@ -8,11 +8,11 @@ use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
-    mpsc::{self, Receiver, Sender, TryRecvError},
+    mpsc::{self, Receiver, Sender, RecvTimeoutError},
     Mutex, OnceLock,
 };
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::api_client::types::{SoundNote, SoundState};
 
@@ -20,9 +20,6 @@ const BEEPER_DEV: &str = "/dev/input/event1";
 const EV_SYN: u16 = 0x00;
 const EV_SND: u16 = 0x12;
 const SND_TONE: u16 = 0x02;
-/// Global playback slow-down (11/10 = 1.1x longer notes).
-const TEMPO_NUM: u32 = 11;
-const TEMPO_DEN: u32 = 10;
 
 /// List of built-in melodies available for playback and testing.
 pub const AVAILABLE_TUNES: &[&str] = &[
@@ -123,67 +120,36 @@ fn run_buzzer_worker(rx: Receiver<BuzzerCmd>) {
                 if IS_MUTED.load(Ordering::Relaxed) {
                     continue;
                 }
-                *CURRENT_PLAYING.lock().unwrap() = Some(name.clone());
+                *CURRENT_PLAYING.lock().unwrap() = Some(name);
 
-                let mut interrupted = false;
-
+                // Anchor every boundary to the same clock, including device write time.
+                let mut deadline = Instant::now();
+                let mut previous = 0;
                 for note in notes {
-                    // Pre-check for pending interrupt before starting note
-                    match rx.try_recv() {
-                        Ok(new_cmd) => {
-                            next_cmd = Some(new_cmd);
-                            interrupted = true;
-                            break;
-                        }
-                        Err(TryRecvError::Empty) => {}
-                        Err(TryRecvError::Disconnected) => return,
+                    deadline += Duration::from_millis(u64::from(note.duration_ms));
+                    if deadline <= Instant::now() {
+                        continue;
                     }
-
-                    // Play note tone
                     if let Some(ref mut b) = beeper {
+                        if previous == note.freq_hz && previous != 0 {
+                            silence_buzzer(b);
+                        }
                         let _ = write_tone_event(b, note.freq_hz);
                     }
-
-                    // Sleep in responsive 20ms slices so user stop/switch is instant
-                    let mut remaining = note.duration_ms * TEMPO_NUM / TEMPO_DEN;
-                    while remaining > 0 {
-                        let slice = remaining.min(20);
-                        thread::sleep(Duration::from_millis(slice as u64));
-                        remaining -= slice;
-
-                        match rx.try_recv() {
-                            Ok(new_cmd) => {
-                                next_cmd = Some(new_cmd);
-                                interrupted = true;
-                                break;
-                            }
-                            Err(TryRecvError::Empty) => {}
-                            Err(TryRecvError::Disconnected) => return,
+                    previous = note.freq_hz;
+                    match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+                        Ok(cmd) => {
+                            next_cmd = Some(cmd);
+                            break;
                         }
+                        Err(RecvTimeoutError::Timeout) => {}
+                        Err(RecvTimeoutError::Disconnected) => break,
                     }
-
-                    if interrupted {
-                        break;
-                    }
-
-                    // 10ms articulation gap between notes
-                    if let Some(ref mut b) = beeper {
-                        silence_buzzer(b);
-                    }
-                    thread::sleep(Duration::from_millis(10));
                 }
-
-                // If finished normally or interrupted, ensure buzzer is silenced
                 if let Some(ref mut b) = beeper {
                     silence_buzzer(b);
                 }
-
-                if !interrupted {
-                    let mut cur = CURRENT_PLAYING.lock().unwrap();
-                    if cur.as_deref() == Some(&name) {
-                        *cur = None;
-                    }
-                }
+                *CURRENT_PLAYING.lock().unwrap() = None;
             }
         }
     }
