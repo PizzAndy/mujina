@@ -84,3 +84,25 @@ test('local file controls submit only notes and retain built-in play and stop', 
     ['/api/v0/sound/stop',undefined]
   ]);
 });
+
+for (const [file, format, durations] of [
+  ['foggy-mountain-breakdown.mid', 0, [145665]],
+  ['slayer-raining-blood.mid', 1, [183351, 183351, 183351, 135638]]
+]) {
+  test(file + ' preserves each track duration under both priorities', () => {
+    const midi = readMidi(fs.readFileSync(path.join(__dirname, 'fixtures', file)));
+    assert.equal(midi.header.format, format);
+    assert.equal(midi.tracks.length, durations.length);
+    let differs = false;
+    durations.forEach((expected, index) => {
+      const highest = midiNotes(midi, index, 'highest', 1, 0);
+      const last = midiNotes(midi, index, 'last', 1, 0);
+      if (highest.length !== last.length) differs = true;
+      for (const notes of [highest, last]) {
+        assert.ok(notes.every(n => Number.isInteger(n.duration_ms) && n.duration_ms > 0));
+        assert.equal(notes.reduce((sum, n) => sum + n.duration_ms, 0), expected);
+      }
+    });
+    assert.ok(differs, 'priority should affect at least one polyphonic track');
+  });
+}
