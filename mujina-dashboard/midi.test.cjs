@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, 'dashboard.html'), 'utf8');
 const source = html.slice(html.indexOf('const readMidi ='), html.indexOf('// MIDI controls'));
-const {readMidi, midiNotes} = new Function(source + '\nreturn {readMidi, midiNotes}')();
+const {readMidi, midiNotes, midiCatalog} = new Function(source + '\nreturn {readMidi, midiNotes, midiCatalog}')();
 const on = (deltaTime, noteNumber, channel = 0) => ({type:'noteOn', deltaTime, noteNumber, channel, velocity:80});
 const off = (deltaTime, noteNumber, channel = 0) => ({type:'noteOff', deltaTime, noteNumber, channel});
 const song = (...tracks) => ({header:{format:1, ticksPerBeat:100}, tracks});
@@ -49,12 +49,13 @@ test('long sequences round boundaries without drift or truncation', () => {
   assert.equal(notes.reduce((sum, [,ms]) => sum + ms, 0),5000);
 });
 
-test('local file controls submit only notes and retain built-in play and stop', async () => {
+test('fixed song controls submit only notes and retain built-in play and stop', async () => {
   const controls = {};
   const get = id => controls[id] ??= {};
-  Object.assign(get('midiTrack'), {
+  for (const id of ['midiTrack', 'midiSong']) Object.assign(get(id), {
+    length:0,
     replaceChildren() { this.length = 0; },
-    add(option) { this.value = option.value; this.length++; }
+    add(option) { if (!this.length++) this.value = option.value; }
   });
   get('midiSpeed').value = '1';
   get('midiOctave').value = '0';
@@ -72,16 +73,23 @@ test('local file controls submit only notes and retain built-in play and stop', 
   const noop = () => {};
   const api = init(get, {querySelectorAll:() => []}, function(text,value){this.value = value;},
     fetch, noop, noop);
-  const file = get('midiFile');
-  const bytes = Buffer.from('4d546864000000060000000100644d54726b0000000c009045406490450032ff2f00','hex');
-  file.files = [{size:bytes.length, arrayBuffer:async () => bytes}];
-  await file.onchange();
+  assert.equal(get('midiSong').length, 15);
+  assert.equal(get('midiGate').value, '85');
+  assert.equal(get('midiOctave').value, '+1');
+  assert.equal(get('midiTrack').length, 4);
   assert.equal(get('midiPlay').disabled, false);
   await get('midiPlay').onclick();
+  const picked = requests[0][1].notes;
+  assert.deepEqual(picked.slice(0,2), [{freq_hz:311,duration_ms:136},{freq_hz:0,duration_ms:24}]);
+  assert.equal(picked.reduce((sum,n) => sum+n.duration_ms,0),183351);
+  get('midiSong').value = 'mario';
+  get('midiSong').onchange();
+  assert.equal(get('midiGate').value, '100');
+  assert.equal(get('midiOctave').value, '0');
   await api.playSoundTune('mario');
   await api.stopSound();
   assert.deepEqual(requests, [
-    ['/api/v0/sound/play',{notes:[{freq_hz:440,duration_ms:500},{freq_hz:0,duration_ms:250}]}],
+    ['/api/v0/sound/play',{notes:picked}],
     ['/api/v0/sound/play',{tune:'mario'}],
     ['/api/v0/sound/stop',undefined]
   ]);
@@ -134,4 +142,32 @@ test('PizzAndy uses accepted shares, raw record difficulty and live status', () 
   update(null);
   assert.equal(get('paMining').textContent, 'Offline');
   assert.equal(get('paCount').textContent, '-------');
+});
+
+test('catalog contains only shipped MIDI assets, with no file input', () => {
+  assert.doesNotMatch(html, /midiFile|voodoo_people|accept="[^"]*\.mid/);
+  const builtins = [...html.matchAll(/data-tune="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(midiCatalog.map(s => s.id).sort(), ['raining','foggy',...builtins].sort());
+  for (const song of midiCatalog) {
+    const file = {raining:'fixtures/slayer-raining-blood.mid', foggy:'fixtures/foggy-mountain-breakdown.mid'}[song.id]
+      || 'midi/' + song.id + '.mid';
+    assert.equal(song.base64, fs.readFileSync(path.join(__dirname, file)).toString('base64'));
+  }
+});
+
+test('all firmware melodies preserve their note and rest durations at original gate', () => {
+  const rust = fs.readFileSync(path.join(__dirname,'../mujina-miner/src/peripheral/buzzer.rs'),'utf8');
+  const ids = [...rust.split('pub const AVAILABLE_TUNES')[1].split('];')[0].matchAll(/"([a-z_]+)"/g)];
+  assert.equal(ids.length,13);
+  for (const [,id] of ids) {
+    const song = midiCatalog.find(s => s.id === id);
+    const notes = convert(readMidi(Buffer.from(song.base64,'base64')));
+    const body = rust.slice(rust.indexOf('"' + id + '"',rust.indexOf('pub fn get_tune_notes'))).split('])')[0];
+    const expected = [...body.matchAll(/freq_hz:\s*(\d+),\s*duration_ms:\s*(\d+)/g)];
+    assert.equal(notes.length, expected.length, id);
+    notes.forEach(([hz,ms],i) => {
+      assert.equal(ms, +expected[i][2], id);
+      assert.ok(Math.abs(hz - expected[i][1]) <= 1, id + ' pitch ' + hz);
+    });
+  }
 });
