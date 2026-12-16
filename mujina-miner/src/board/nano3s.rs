@@ -3025,6 +3025,7 @@ fn write_live_status(ipc_ok: bool, current_job_id: Option<u32>, shares_found: u3
          shares_found={shares_found}\n\
          power_w={power_w:.1}\n\
          difficulty={difficulty:.4}\n\
+         best_share={best_share}\n\
          paused={paused}\n\
          asics_total={asics_total}\n\
          hashrate_ghs={ghsmm}\n\
@@ -3044,6 +3045,7 @@ fn write_live_status(ipc_ok: bool, current_job_id: Option<u32>, shares_found: u3
          voltage_mv={voltage_mv}\n\
          ui_theme={ui_theme}\n",
         ipc = if ipc_ok { 1 } else { 0 },
+        best_share = *BEST_SHARE_DIFF.lock().unwrap_or_else(|e| e.into_inner()),
         paused = if is_idle { 1 } else { 0 },
         asics_total = st.asics_total,
         ghsmm = st.ghsmm,
@@ -4701,7 +4703,10 @@ fn run_worker(
         write_live_status(ipc_ok, current_job_id, shares_found, is_idle, &st, last_power_w, current_difficulty);
 
         {
-            let ov = *LED_OVERRIDE.lock().unwrap_or_else(|e| e.into_inner());
+            let mut ov = *LED_OVERRIDE.lock().unwrap_or_else(|e| e.into_inner());
+            if panel::NIGHT.load(std::sync::atomic::Ordering::Relaxed) && ipc_ok {
+                ov.effect = LedEffect::Off;
+            }
             anim.sync_effect(ov.effect);
             match ov.effect {
                 LedEffect::Auto => {
@@ -5190,3 +5195,4 @@ mod tests {
         let _ = fs::remove_dir_all(&base);
     }
 }
+pub(crate) mod panel;

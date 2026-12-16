@@ -2009,6 +2009,46 @@ static page_t parse_page(const char *s) {
     return PG_IXLOGO;
 }
 
+/* Shared round display card. Keep the wide text near the equator. */
+static void panel_card(int percent, const char *title, const char *value,
+                       const char *note, const char *hint, const char *action) {
+    for (size_t i = 0; i < sizeof(ui_fb)/sizeof(uint16_t); ++i)
+        ((uint16_t *)ui_fb)[i] = 0x0843;
+    ui_draw_wedge_arc(110, 125, 290, 5, 0x19c8, 255);
+    if (percent > 0 && percent <= 100)
+        ui_draw_wedge_arc(110, 125, 2.9f * percent, 5, COL_MIN_MINT, 255);
+    draw_text_centered(&font_bahn_13, 120, 45, title, COL_CYAN);
+    const ui_font_t *font = fit_font_or_fallback(&font_bahn_22, &font_bahn_13, 194, value);
+    draw_text_centered(font, 120, font == &font_bahn_22 ? 83 : 88, value, COL_WHITE);
+    draw_text_centered(&font_bahn_13, 120, 121, note, COL_MIN_MINT);
+    draw_text_centered(&font_bahn_13, 120, 158, hint, COL_CYBER_LIGHT);
+    draw_text_centered(&font_bahn_13, 120, 181, action, COL_WHITE);
+    blit_ui_fb(ui_fb);
+}
+
+static int panel_overlay(void) {
+    static char previous[6][48];
+    FILE *f = fopen("/tmp/nano_panel", "r");
+    if (!f) {
+        previous[0][0] = 0;
+        return 0;
+    }
+    char rows[6][48] = {{0}};
+    for (int i = 0; i < 6; i++) {
+        if (!fgets(rows[i], sizeof(rows[i]), f)) {
+            fclose(f);
+            return 0;
+        }
+        rows[i][strcspn(rows[i], "\r\n")] = 0;
+    }
+    fclose(f);
+    if (memcmp(previous, rows, sizeof(rows))) {
+        memcpy(previous, rows, sizeof(rows));
+        panel_card(atoi(rows[0]), rows[1], rows[2], rows[3], rows[4], rows[5]);
+    }
+    return 1;
+}
+
 static void run_event_loop(void) {
     char last_page[64] = "";
     ui_theme_t last_theme = (ui_theme_t)(-1);
@@ -2058,6 +2098,24 @@ static void run_event_loop(void) {
             continue;
         }
 
+        if (panel_overlay()) {
+            last_page[0] = 0;
+            usleep(POLL_INTERVAL_MS * 1000);
+            continue;
+        }
+        if (!strcmp(page, "best-share")) {
+            if (page_changed || now - last_refresh >= REFRESH_INTERVAL_MS) {
+                strcpy(last_page, page);
+                last_refresh = now;
+                double best = 0;
+                char value[32] = "Waiting";
+                if (read_kv_file(NANO3S_LIVE_FILE) && kv_f64("best_share", &best) && best > 0)
+                    snprintf(value, sizeof(value), "%.7g", best);
+                panel_card(100, "BEST SHARE", value, "Session difficulty", "Tap for network", "Hold for settings");
+            }
+            usleep(POLL_INTERVAL_MS * 1000);
+            continue;
+        }
         if (pg == PG_IXLOGO) {
             refresh_ixlogo(now);
             strcpy(last_page, page);
